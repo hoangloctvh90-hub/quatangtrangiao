@@ -25,6 +25,7 @@ import {
   type DrinkOptionId,
 } from '../data/builderData';
 import type { AdvisorPageContext } from '../data/consultantPrompt';
+import { generateOrderCode, type OrderLogPayload } from '../data/orderLog';
 import { ZALO_CONTACTS } from '../data/slides';
 import { MediaFrame } from './MediaFrame';
 
@@ -54,10 +55,16 @@ export function GiftBoxBuilder({
   const [wantLogo, setWantLogo] = useState<boolean>(true);
   const [wantCustomCard, setWantCustomCard] = useState<boolean>(true);
   const [confirmed, setConfirmed] = useState<boolean>(false);
+  const [orderCode, setOrderCode] = useState<string>('');
   const [copied, setCopied] = useState<boolean>(false);
   const [validationMsg, setValidationMsg] = useState<string>('');
   const step2Ref = useRef<HTMLDivElement>(null);
   const step3Ref = useRef<HTMLDivElement>(null);
+
+  const clearConfirmation = () => {
+    setConfirmed(false);
+    setOrderCode('');
+  };
 
   const activeBudget = useMemo(
     () => BUDGET_TIERS.find((b) => b.id === selectedBudgetId) ?? BUDGET_TIERS[0],
@@ -244,7 +251,7 @@ export function GiftBoxBuilder({
     setJarCounts({});
     setPkgExpanded(true);
     setStep2Expanded(true);
-    setConfirmed(false);
+    clearConfirmation();
     setValidationMsg('');
   };
 
@@ -271,7 +278,7 @@ export function GiftBoxBuilder({
     setSelectedLayoutId(defaultLayout.id);
     setSelectedDrink(nextDrink);
     setJarCounts(trimmed);
-    setConfirmed(false);
+    clearConfirmation();
     setValidationMsg('');
     setPkgExpanded(false);
     setStep2Expanded(true);
@@ -300,7 +307,7 @@ export function GiftBoxBuilder({
     setSelectedLayoutId(layout.id);
     setSelectedDrink(nextDrink);
     setJarCounts(trimmed);
-    setConfirmed(false);
+    clearConfirmation();
     setValidationMsg('');
     if (trimmedTotal < layout.jarCount || (layout.drinkRequired && !nextDrink)) {
       setStep2Expanded(true);
@@ -320,7 +327,7 @@ export function GiftBoxBuilder({
 
     setSelectedDrink(drinkId);
     setJarCounts(trimmed);
-    setConfirmed(false);
+    clearConfirmation();
     setValidationMsg('');
     if (trimmedTotal === activeLayout.jarCount) {
       setStep2Expanded(false);
@@ -331,7 +338,7 @@ export function GiftBoxBuilder({
   };
 
   const handleToggleJar = (jarId: string) => {
-    setConfirmed(false);
+    clearConfirmation();
     setValidationMsg('');
 
     const isChosen = (jarCounts[jarId] ?? 0) > 0;
@@ -360,7 +367,7 @@ export function GiftBoxBuilder({
   };
 
   const handleAutoFill = () => {
-    setConfirmed(false);
+    clearConfirmation();
     setValidationMsg('');
     const drinkId =
       activeLayout.drinkRequired && !selectedDrink && activeLayout.allowedDrinks.length > 0
@@ -438,7 +445,7 @@ export function GiftBoxBuilder({
 
   const handleResetJars = () => {
     setJarCounts({});
-    setConfirmed(false);
+    clearConfirmation();
     setValidationMsg('');
     setStep2Expanded(true);
   };
@@ -448,7 +455,7 @@ export function GiftBoxBuilder({
       ? 1
       : Math.max(1, Math.min(10000, Math.floor(rawVal)));
     setBoxQuantity(clamped);
-    setConfirmed(false);
+    clearConfirmation();
   };
 
   const discountInfo = getDiscountTier(boxQuantity);
@@ -494,14 +501,17 @@ export function GiftBoxBuilder({
     };
   }, [boxQuantity, discountAmount, discountInfo.nextHigherRule, unitBoxPrice]);
 
-  const orderSummaryText = useMemo(() => {
-    const lines = [
-      `[TƯ VẤN SET QUÀ TẾT TRÂN GIAO 2027]`,
+  const buildOrderSummary = (code?: string) => {
+    const lines = [`[TƯ VẤN SET QUÀ TẾT TRÂN GIAO 2027]`];
+    if (code) {
+      lines.push(`- Mã thiết kế: ${code}`);
+    }
+    lines.push(
       `- Mức ngân sách: ${activeBudget.label}`,
       `- Bao bì: ${activePkg.name} (${activeLayout.label})`,
       `- Thành phần bên trong (${jarSizeLabel}):`,
-      ...selectedJarLines.map((l) => `  • ${l.jar.name} ×${l.count}`),
-    ];
+      ...selectedJarLines.map((l) => `  • ${l.jar.name} ×${l.count}`)
+    );
     if (activeDrinkObj) {
       lines.push(`- Thức uống kèm: ${activeDrinkObj.name} (${activeDrinkObj.sizeLabel})`);
     }
@@ -519,22 +529,29 @@ export function GiftBoxBuilder({
       `=> TỔNG TẠM TÍNH: ${formatVnd(grandTotal)} (~${formatVnd(unitPriceAfterDiscount)}/set)`
     );
     return lines.join('\n');
-  }, [
-    activeBudget.label,
-    activeDrinkObj,
-    activeLayout.label,
-    activePkg.name,
-    boxQuantity,
-    discountAmount,
-    discountInfo.discountPercent,
-    discountInfo.tierLabel,
-    grandTotal,
-    jarSizeLabel,
-    selectedJarLines,
-    unitBoxPrice,
-    unitPriceAfterDiscount,
-    unlockedServicesList,
-  ]);
+  };
+
+  const orderSummaryText = useMemo(
+    () => buildOrderSummary(orderCode),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [
+      orderCode,
+      activeBudget.label,
+      activeDrinkObj,
+      activeLayout.label,
+      activePkg.name,
+      boxQuantity,
+      discountAmount,
+      discountInfo.discountPercent,
+      discountInfo.tierLabel,
+      grandTotal,
+      jarSizeLabel,
+      selectedJarLines,
+      unitBoxPrice,
+      unitPriceAfterDiscount,
+      unlockedServicesList,
+    ]
+  );
 
   const handleConfirmAndPrepareZalo = async () => {
     if (!isBoxComplete) {
@@ -546,11 +563,45 @@ export function GiftBoxBuilder({
       return;
     }
 
+    const isFreshConfirm = !confirmed || !orderCode;
+    const activeCode = isFreshConfirm ? generateOrderCode() : orderCode;
+    const summaryText = buildOrderSummary(activeCode);
+
     setValidationMsg('');
+    setOrderCode(activeCode);
     setConfirmed(true);
+
+    if (isFreshConfirm) {
+      const payload: OrderLogPayload = {
+        orderCode: activeCode,
+        budgetLabel: activeBudget.label,
+        packageName: activePkg.name,
+        layoutLabel: activeLayout.label,
+        jarsSummary: selectedJarLines.map((l) => `${l.jar.name} (${jarSizeLabel})`).join(', '),
+        drinkLabel: activeDrinkObj
+          ? `${activeDrinkObj.name} (${activeDrinkObj.sizeLabel})`
+          : 'Không kèm rượu/trà',
+        unitBoxPrice,
+        boxQuantity,
+        discountLabel:
+          discountInfo.discountPercent > 0
+            ? `${discountInfo.discountPercent}% (-${formatVnd(discountAmount)})`
+            : 'Chưa áp dụng',
+        discountAmount,
+        freeServices:
+          unlockedServicesList.length > 0 ? unlockedServicesList.join(', ') : 'Chưa có',
+        grandTotal,
+      };
+      void fetch('/api/order-log', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      }).catch(() => {});
+    }
+
     try {
       if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(orderSummaryText);
+        await navigator.clipboard.writeText(summaryText);
         setCopied(true);
         window.setTimeout(() => setCopied(false), 3000);
       }
@@ -1180,9 +1231,16 @@ export function GiftBoxBuilder({
                     <div className="mt-3.5 pt-3.5 border-t border-[#DFCFAF] space-y-2.5">
                       <div className="flex flex-wrap items-center justify-between gap-2">
                         <p className="text-xs font-semibold text-[#781214]">
-                          {copied
-                            ? 'Đã sao chép thông tin set quà — chọn Zalo để gửi ngay:'
-                            : 'Thông tin set quà đã sẵn sàng gửi Zalo:'}
+                          Mã thiết kế:{' '}
+                          <span className="font-mono tabular-nums text-sm font-bold">
+                            {orderCode}
+                          </span>
+                          <span className="font-normal text-[#5A3A3B]">
+                            {' '}·{' '}
+                            {copied
+                              ? 'Đã chép — sang Zalo bấm Dán hoặc đọc mã này cho shop'
+                              : 'Sang Zalo bấm Dán hoặc đọc mã này cho shop'}
+                          </span>
                         </p>
                         <button
                           type="button"
@@ -1454,7 +1512,7 @@ export function GiftBoxBuilder({
                       if (srv.id === 'handwriting') setWantHandwriting(val);
                       if (srv.id === 'logo') setWantLogo(val);
                       if (srv.id === 'custom_card') setWantCustomCard(val);
-                      setConfirmed(false);
+                      clearConfirmation();
                     };
 
                     return (
@@ -1523,16 +1581,23 @@ export function GiftBoxBuilder({
                   </button>
                 ) : (
                   <div className="p-4 rounded-xl border border-[#781214] bg-[#FAF5EC] space-y-3">
-                    <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
                       <p className="text-xs font-semibold text-[#781214]">
-                        {copied
-                          ? 'Đã sao chép thông tin set quà!'
-                          : 'Thông tin set quà sẵn sàng gửi Zalo:'}
+                        Mã thiết kế:{' '}
+                        <span className="font-mono tabular-nums text-sm font-bold">
+                          {orderCode}
+                        </span>
+                        <span className="font-normal text-[#5A3A3B]">
+                          {' '}·{' '}
+                          {copied
+                            ? 'Đã sao chép — sang Zalo bấm Dán hoặc đọc mã này'
+                            : 'Sang Zalo bấm Dán hoặc đọc mã này cho shop'}
+                        </span>
                       </p>
                       <button
                         type="button"
                         onClick={handleCopyOnly}
-                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#781214] hover:underline cursor-pointer"
+                        className="inline-flex items-center gap-1 text-xs font-semibold text-[#781214] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
                       >
                         <Copy className="w-3.5 h-3.5" />
                         <span>{copied ? 'Đã chép' : 'Sao chép'}</span>
@@ -1684,14 +1749,20 @@ export function GiftBoxBuilder({
               </button>
             ) : (
               <div className="p-4 rounded-xl border border-[#781214] bg-[#FAF5EC] space-y-3">
-                <div className="flex items-center justify-between gap-2">
+                <div className="flex flex-wrap items-center justify-between gap-2">
                   <p className="text-xs font-semibold text-[#781214]">
-                    {copied ? 'Đã sao chép!' : 'Sẵn sàng gửi Zalo:'}
+                    Mã:{' '}
+                    <span className="font-mono tabular-nums text-sm font-bold">
+                      {orderCode}
+                    </span>
+                    <span className="font-normal text-[#5A3A3B]">
+                      {' '}· {copied ? 'Đã sao chép!' : 'Gửi Zalo'}
+                    </span>
                   </p>
                   <button
                     type="button"
                     onClick={handleCopyOnly}
-                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#781214] hover:underline cursor-pointer"
+                    className="inline-flex items-center gap-1 text-xs font-semibold text-[#781214] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
                   >
                     <Copy className="w-3.5 h-3.5" />
                     <span>{copied ? 'Đã chép' : 'Sao chép'}</span>
