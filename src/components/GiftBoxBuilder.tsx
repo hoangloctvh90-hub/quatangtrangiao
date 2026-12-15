@@ -853,7 +853,50 @@ export function GiftBoxBuilder({
                   )}
 
                   {/* Drink / Tea Slot placed first when packaging includes a drink/tea (NO prices shown) */}
-                  {activeLayout.allowedDrinks.length > 0 && (
+                  {activeLayout.allowedDrinks.length === 1 && (() => {
+                    const defaultDrink = DRINK_OPTIONS[activeLayout.allowedDrinks[0]];
+                    const hasNoAlcoholAlt = activePkg.layouts.some(
+                      (l) => l.allowedDrinks.length === 0
+                    );
+                    return (
+                      <div className="mb-4 p-4 rounded-xl border border-[#DFCFAF] bg-[#FFFDF9]">
+                        <div className="flex flex-wrap items-baseline justify-between gap-2 mb-3">
+                          <p className="text-xs font-semibold text-[#781214]">
+                            Thức uống mặc định có sẵn trong cấu hình này:
+                          </p>
+                          <span className="text-[11px] font-medium text-[#6E494A]">
+                            Đã kèm cố định trong set
+                          </span>
+                        </div>
+                        <div className="flex items-center justify-between gap-3 p-3 rounded-xl border border-[#E5D8C3] bg-[#FAF5EC]/75">
+                          <div className="flex items-center gap-3 min-w-0">
+                            <MediaFrame
+                              src={defaultDrink.imageSrc}
+                              alt={defaultDrink.name}
+                              title={defaultDrink.name}
+                              className="w-14 h-16 rounded-lg object-cover border border-[#EFE5D4] shrink-0"
+                            />
+                            <div className="min-w-0">
+                              <p className="text-sm font-semibold text-[#2A0A0B]">
+                                {defaultDrink.name}
+                              </p>
+                              <p className="text-xs text-[#6E494A] mt-0.5">
+                                {defaultDrink.sizeLabel} · Mặc định đi kèm trong set
+                              </p>
+                              {hasNoAlcoholAlt && (
+                                <p className="text-[11px] text-[#781214] mt-1">
+                                  Muốn đổi sang set không rượu, bạn chọn cấu hình không rượu ở khung
+                                  phía trên nhé.
+                                </p>
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  {activeLayout.allowedDrinks.length > 1 && (
                     <div className="mb-4 p-4 rounded-xl border border-[#DFCFAF] bg-[#FFFDF9]">
                       <p className="text-xs font-semibold text-[#781214] mb-3">
                         Chọn 01 thức uống đi kèm trong set {activePkg.name}:
