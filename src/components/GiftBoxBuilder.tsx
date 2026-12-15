@@ -1141,20 +1141,82 @@ export function GiftBoxBuilder({
                       )}
                     </div>
 
-                    <button
-                      type="button"
-                      aria-expanded={detailsOpen}
-                      onClick={() => setDetailsOpen((v) => !v)}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs font-semibold text-[#781214] bg-[#FFFDF9] border border-[#DFCFAF] hover:border-[#781214] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
-                    >
-                      <span>{detailsOpen ? 'Ẩn chi tiết' : 'Chi tiết tính'}</span>
-                      <ChevronDown
-                        className={`w-3.5 h-3.5 transition-transform duration-150 ${
-                          detailsOpen ? 'rotate-180' : ''
-                        }`}
-                      />
-                    </button>
+                    <div className="flex flex-wrap items-center gap-2 shrink-0">
+                      <button
+                        type="button"
+                        aria-expanded={detailsOpen}
+                        onClick={() => setDetailsOpen((v) => !v)}
+                        className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-[#781214] bg-[#FFFDF9] border border-[#DFCFAF] hover:border-[#781214] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#781214] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        <span>{detailsOpen ? 'Ẩn chi tiết' : 'Chi tiết tính'}</span>
+                        <ChevronDown
+                          className={`w-3.5 h-3.5 transition-transform duration-150 ${
+                            detailsOpen ? 'rotate-180' : ''
+                          }`}
+                        />
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={handleConfirmAndPrepareZalo}
+                        className="inline-flex items-center gap-1.5 px-4 py-2.5 text-xs font-semibold text-white bg-[#781214] hover:bg-[#5A0D0E] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#781214] rounded-lg transition-colors whitespace-nowrap shrink-0 cursor-pointer"
+                      >
+                        <MessageCircle className="w-3.5 h-3.5" />
+                        <span>Xác nhận & Nhắn Zalo</span>
+                      </button>
+                    </div>
                   </div>
+
+                  {validationMsg && (
+                    <p
+                      role="alert"
+                      className="mt-3 text-xs font-semibold text-[#B91C1C] bg-[#FEE2E2]/70 px-3 py-2.5 rounded-lg"
+                    >
+                      {validationMsg}
+                    </p>
+                  )}
+
+                  {confirmed && (
+                    <div className="mt-3.5 pt-3.5 border-t border-[#DFCFAF] space-y-2.5">
+                      <div className="flex flex-wrap items-center justify-between gap-2">
+                        <p className="text-xs font-semibold text-[#781214]">
+                          {copied
+                            ? 'Đã sao chép thông tin set quà — chọn Zalo để gửi ngay:'
+                            : 'Thông tin set quà đã sẵn sàng gửi Zalo:'}
+                        </p>
+                        <button
+                          type="button"
+                          onClick={handleCopyOnly}
+                          className="inline-flex items-center gap-1 text-xs font-semibold text-[#781214] hover:underline whitespace-nowrap shrink-0 cursor-pointer"
+                        >
+                          <Copy className="w-3.5 h-3.5" />
+                          <span>{copied ? 'Đã chép' : 'Sao chép đơn'}</span>
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <a
+                          href={ZALO_CONTACTS.primaryUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="w-full py-2.5 px-4 bg-[#781214] hover:bg-[#5A0D0E] text-white text-xs font-semibold rounded-lg transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap"
+                        >
+                          <MessageCircle className="w-4 h-4 shrink-0" />
+                          <span>Mở Zalo {ZALO_CONTACTS.primaryLabel}</span>
+                          <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
+                        </a>
+                        <a
+                          href={ZALO_CONTACTS.secondaryUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="w-full py-2.5 px-4 bg-[#FFFDF9] border border-[#781214] text-[#781214] hover:bg-[#781214] hover:text-white text-xs font-semibold rounded-lg transition-colors flex items-center justify-center gap-1.5 whitespace-nowrap"
+                        >
+                          <span>Hoặc Zalo {ZALO_CONTACTS.secondaryLabel}</span>
+                          <ArrowUpRight className="w-3.5 h-3.5 shrink-0" />
+                        </a>
+                      </div>
+                    </div>
+                  )}
 
                   {detailsOpen && (
                     <div className="mt-3.5 pt-3.5 border-t border-[#DFCFAF] space-y-2.5 text-xs sm:text-sm">
