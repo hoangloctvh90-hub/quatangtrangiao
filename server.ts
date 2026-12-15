@@ -8,6 +8,7 @@ import {
   buildTranGiaoSystemInstruction,
   type AdvisorPageContext,
 } from './src/data/consultantPrompt.ts';
+import { sanitizeOrderLogPayload } from './src/data/orderLog.ts';
 
 interface ChatMessageInput {
   role: 'user' | 'assistant';
@@ -272,6 +273,63 @@ async function startServer() {
       res.status(500).json({
         error:
           'Không thể kết nối trợ lý tư vấn lúc này. Bạn có thể liên hệ Zalo 0909.401.496 để được hỗ trợ ngay.',
+      });
+    }
+  });
+
+  app.post('/api/order-log', async (req, res) => {
+    try {
+      const record = sanitizeOrderLogPayload(req.body);
+      if (!record) {
+        res.status(400).json({ error: 'Dữ liệu đơn hàng không hợp lệ.' });
+        return;
+      }
+
+      console.log(
+        `[Order Log] ${record.orderCode} | ${record.packageName} (${record.boxQuantity} set) | ${record.grandTotal}đ`
+      );
+
+      const webhookUrl = process.env.GOOGLE_SHEETS_WEBHOOK_URL?.trim();
+      if (!webhookUrl) {
+        res.json({
+          ok: true,
+          forwarded: false,
+          reason: 'webhook_not_configured',
+          orderCode: record.orderCode,
+        });
+        return;
+      }
+
+      const upstreamRes = await fetch(webhookUrl, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(record),
+      });
+
+      if (!upstreamRes.ok) {
+        console.warn(
+          `[Order Log] Google Sheets webhook returned status ${upstreamRes.status}`
+        );
+        res.json({
+          ok: true,
+          forwarded: false,
+          reason: `upstream_${upstreamRes.status}`,
+          orderCode: record.orderCode,
+        });
+        return;
+      }
+
+      res.json({
+        ok: true,
+        forwarded: true,
+        orderCode: record.orderCode,
+      });
+    } catch (err) {
+      console.warn('[Order Log] Error forwarding order log:', err);
+      res.json({
+        ok: true,
+        forwarded: false,
+        reason: 'unexpected_error',
       });
     }
   });
